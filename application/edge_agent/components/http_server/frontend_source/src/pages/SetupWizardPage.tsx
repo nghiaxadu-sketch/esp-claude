@@ -1018,7 +1018,7 @@ export const SetupWizardPage: Component<SetupWizardPageProps> = (props) => {
                 {(item, index) => (
                   <div
                     class={[
-                      'rounded-[var(--radius-sm)] border px-3 py-3',
+                      'rounded-[var(--radius-sm)] border px-3 py-3 transition-colors duration-300',
                       index() === step()
                         ? 'border-[var(--color-border-accent)] bg-[var(--color-accent)]/10'
                         : index() < step()
@@ -1048,6 +1048,10 @@ export const SetupWizardPage: Component<SetupWizardPageProps> = (props) => {
               </div>
             </Show>
             <Show when={!loading()}>
+              {/* Re-mount the panel on each step so all transitions share one animation. */}
+              <For each={[step()]}>
+                {() => (
+              <div class="wizard-step-enter min-h-[18rem]">
               <div class="mb-6">
                 <h2 class="m-0 text-xl font-semibold text-[var(--color-text-primary)]">
                   {steps()[step()]?.title}
@@ -1227,6 +1231,9 @@ export const SetupWizardPage: Component<SetupWizardPageProps> = (props) => {
                   </div>
                 </Match>
               </Switch>
+              </div>
+                )}
+              </For>
             </Show>
           </div>
 
