@@ -1,8 +1,10 @@
-# Agents.md
+# CLAUDE.md
 
-This file provides guidance to agents when working with code in this repository.
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository. (`CLAUDE.md` is a symlink to `AGENTS.md`; edit `AGENTS.md`.)
 
 ## Project Overview
+
+This checkout is **ESP-Claude**, a fork of [espressif/esp-claw](https://github.com/espressif/esp-claw) tuned for the Claude API (see `README.md`, written in Vietnamese; the upstream English README is `README_ESP-CLAW.md`). Fork-specific changes are listed in the "Fork notes" section below.
 
 ESP-Claw is an ESP-IDF firmware project for running an AI agent framework on Espressif IoT devices. The main application is `application/edge_agent/`; reusable firmware components live under `components/`. The repo also contains board definitions, build-time FATFS content, documentation, and the embedded device settings UI.
 
@@ -18,12 +20,22 @@ Generate board manager files and build from the app directory:
 
 ```bash
 cd application/edge_agent
-idf.py bmgr -c ./boards -b esp32_S3_DevKitC_1
+idf.py bmgr -c ./boards/espressif -b esp32_S3_DevKitC_1        # -c is the vendor dir, not ./boards
+# or: idf.py bmgr -c ./boards/waveshare -b waveshare_ESP32_S3_Touch_AMOLED_2_16
 idf.py build
 idf.py flash monitor
 ```
 
-Docs site:
+The Claude backend has a host-side test that needs no board or ESP-IDF (this is what CI runs; fetch `cJSON.c/.h` v1.7.18 into the dir first):
+
+```bash
+cd components/claw_modules/claw_core
+gcc -std=gnu11 -Wall -Wextra -Werror -Wno-unused-parameter -Wno-unused-function \
+  -I. -Isrc -Iinclude -I../claw_endpoint/include -I../claw_endpoint/test_host/include \
+  -o test_anthropic test_host/test_anthropic_backend.c cJSON.c && ./test_anthropic
+```
+
+Docs site (the `docs/` directory is not present in this checkout; skip unless it exists):
 
 ```bash
 cd docs
@@ -39,6 +51,14 @@ cd application/edge_agent/components/http_server/frontend_source
 pnpm build
 pnpm typecheck
 ```
+
+## Fork notes (ESP-Claude)
+
+- Anthropic backend: `components/claw_modules/claw_core/src/llm/backends/claw_llm_backend_anthropic.c`. Claude-only fields (`cache_control`, `output_config.effort`, `fallbacks`) are sent only when the model name starts with `claude-`, so third-party "Anthropic Compatible" endpoints keep working. LLM config defaults live in `components/claw_capabilities/cap_llm_config/`.
+- OTA over Wi-Fi: `application/edge_agent/components/edge_ota/` (web button + `ota` CLI command). Requires a 16MB partition table with two app slots; the 8MB DevKitC board cannot OTA. The OTA URL is baked in via `CONFIG_EDGE_OTA_DEFAULT_URL` and must be `https://`. OTA replaces only the app; SYSTEM-partition skills and Lua scripts need a USB reflash.
+- CI (`.github/workflows/build-esp-claude.yml`): host test, then builds two boards (Waveshare AMOLED 2.16 and ESP32-S3-DevKitC-1) and publishes to the `esp-claude-latest` release. Add a board by adding it to the `matrix`.
+- `frontend_source/dist/index.html.gz` is committed and embedded in firmware: after editing frontend sources, run `pnpm build` and commit the regenerated `dist/`.
+- Never put API keys or tokens in firmware or the repo; keys live in per-device NVS.
 
 ## High-Level Architecture
 
